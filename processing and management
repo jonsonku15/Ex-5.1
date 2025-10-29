@@ -1,0 +1,96 @@
+import java.io.*;
+import java.util.*;
+import java.util.stream.*;
+
+// Serializable Student class
+class Student implements Serializable {
+    private static final long serialVersionUID = 1L;
+    String name;
+    int age;
+    ArrayList<Integer> marks; // Autoboxing int -> Integer
+
+    public Student(String name, int age, ArrayList<Integer> marks) {
+        this.name = name;
+        this.age = age;
+        this.marks = marks;
+    }
+
+    // Calculate average marks
+    public double getAverageMarks() {
+        return marks.stream().mapToInt(Integer::intValue).average().orElse(0);
+    }
+
+    @Override
+    public String toString() {
+        return name + " (Age: " + age + ") Marks: " + marks + " Avg: " + getAverageMarks();
+    }
+}
+
+public class StudentManagementSystem {
+    public static void main(String[] args) {
+        String inputFile = "students.txt";
+        String serializedFile = "students.ser";
+        ArrayList<Student> students = new ArrayList<>();
+
+        // 1. File Handling: Read students from file
+        try (BufferedReader br = new BufferedReader(new FileReader(inputFile))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split(",");
+                String name = parts[0];
+                int age = Integer.parseInt(parts[1]);
+                ArrayList<Integer> marks = new ArrayList<>();
+                for (int i = 2; i < parts.length; i++) {
+                    marks.add(Integer.parseInt(parts[i])); // Autoboxing
+                }
+                students.add(new Student(name, age, marks));
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+
+        System.out.println("Students loaded from file:");
+        students.forEach(System.out::println);
+
+        // 2. Serialization
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(serializedFile))) {
+            oos.writeObject(students);
+            System.out.println("\nStudents serialized to " + serializedFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+
+        // 3. Deserialization
+        ArrayList<Student> deserializedStudents = null;
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(serializedFile))) {
+            deserializedStudents = (ArrayList<Student>) ois.readObject();
+            System.out.println("\nStudents deserialized from " + serializedFile);
+        } catch (IOException | ClassNotFoundException e) {
+            e.printStackTrace();
+        }
+
+        // 4. Efficient Data Processing using Streams
+        if (deserializedStudents != null) {
+            // Overall average marks
+            double overallAverage = deserializedStudents.stream()
+                                            .flatMap(s -> s.marks.stream())
+                                            .mapToInt(Integer::intValue)
+                                            .average()
+                                            .orElse(0);
+            System.out.println("\nOverall average marks: " + overallAverage);
+
+            // Top students (average >= 80)
+            System.out.println("\nTop students (avg >= 80):");
+            deserializedStudents.stream()
+                                .filter(s -> s.getAverageMarks() >= 80)
+                                .sorted((s1, s2) -> Double.compare(s2.getAverageMarks(), s1.getAverageMarks()))
+                                .forEach(System.out::println);
+
+            // Students needing improvement (average < 70)
+            System.out.println("\nStudents needing improvement (avg < 70):");
+            deserializedStudents.stream()
+                                .filter(s -> s.getAverageMarks() < 70)
+                                .forEach(System.out::println);
+        }
+    }
+}
